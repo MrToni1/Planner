@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+<title>📅 Мой Планер</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',Arial,sans-serif; touch-action:manipulation; }
+  body { background:linear-gradient(135deg,#667eea,#764ba2); min-height:100vh; padding:20px; color:#333; }
+  .container { max-width:1100px; margin:0 auto; }
+
+  /* Шапка с часами */
+  .header { background:rgba(255,255,255,.95); border-radius:16px; padding:20px 30px;
+            display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;
+            box-shadow:0 8px 30px rgba(0,0,0,.2); margin-bottom:20px; }
+  .header h1 { font-size:26px; color:#5b3fa0; }
+  .clock { text-align:right; }
+  .clock .time { font-size:40px; font-weight:700; color:#5b3fa0; letter-spacing:2px; }
+  .clock .date { font-size:15px; color:#777; }
+
+  /* Переключение видов */
+  .tabs { display:flex; gap:10px; margin-bottom:16px; }
+  .tabs button { flex:1; padding:12px; border:none; border-radius:10px; cursor:pointer;
+                 font-size:16px; font-weight:600; background:rgba(255,255,255,.3); color:#fff; transition:.2s; }
+  .tabs button.active { background:#fff; color:#5b3fa0; }
+  .view { display:none; }
+  .view.active { display:block; }
+
+  .card { background:rgba(255,255,255,.96); border-radius:16px; padding:24px; box-shadow:0 8px 30px rgba(0,0,0,.2); }
+
+  /* Календарь */
+  .cal-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+  .cal-head h2 { color:#5b3fa0; }
+  .cal-head button { background:#5b3fa0; color:#fff; border:none; border-radius:8px; padding:8px 14px; cursor:pointer; font-size:16px; }
+  .cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; }
+  .cal-grid .dow { text-align:center; font-weight:700; color:#5b3fa0; padding:6px 0; }
+  .day-cell { min-height:70px; background:#f3f0fa; border-radius:10px; padding:6px; cursor:pointer; transition:.15s; position:relative; }
+  .day-cell:hover { background:#e4dcf7; }
+  .day-cell.selected { outline:3px solid #5b3fa0; }
+  .day-cell.today .num { background:#5b3fa0; color:#fff; }
+  .day-cell .num { display:inline-flex; width:26px; height:26px; align-items:center; justify-content:center; border-radius:50%; font-weight:600; }
+  .day-cell .dot { position:absolute; bottom:6px; left:0; right:0; text-align:center; font-size:11px; color:#7a5fd0; }
+
+  /* Форма задачи */
+  .task-form { display:grid; grid-template-columns:1.6fr 1fr .8fr .8fr auto auto; gap:10px; margin-top:18px; }
+  .task-form input, .task-form select { padding:10px; border:2px solid #ddd; border-radius:8px; font-size:16px; }
+  .task-form input:focus { border-color:#5b3fa0; outline:none; }
+  .task-form button { background:#5b3fa0; color:#fff; border:none; border-radius:8px; font-size:15px; font-weight:600; cursor:pointer; padding:10px 18px; }
+  .task-form button.ghost { background:#eee; color:#555; }
+
+  .task-list { margin-top:18px; }
+  .task { display:flex; align-items:center; gap:12px; background:#f7f5fc; border-left:5px solid #5b3fa0;
+          border-radius:8px; padding:12px 14px; margin-bottom:8px; }
+  .task.done { opacity:.5; border-left-color:#4caf50; }
+  .task.done .title { text-decoration:line-through; }
+  .task.editing { outline:2px solid #5b3fa0; background:#efe8fb; }
+  .task .time-badge { background:#5b3fa0; color:#fff; border-radius:6px; padding:4px 8px; font-size:13px; font-weight:700; white-space:nowrap; }
+  .task .title { flex:1; font-size:15px; }
+  .task .cat { font-size:12px; color:#888; }
+  .task button { background:none; border:none; cursor:pointer; font-size:17px; padding:8px; }
+
+  /* Недельная сетка (ПК) */
+  .week-grid { display:grid; grid-template-columns:60px repeat(7,1fr); border-top:1px solid #e5e0f0; }
+  .week-grid .hour-label { font-size:11px; color:#999; text-align:right; padding:2px 6px; height:44px; border-top:1px solid #eee; }
+  .week-grid .cell { border-left:1px solid #eee; border-top:1px solid #eee; height:44px; position:relative; cursor:pointer; }
+  .week-grid .cell:hover { background:#f0eaf9; }
+  .week-grid .dayname { text-align:center; font-weight:700; color:#5b3fa0; padding:8px 0; font-size:13px; }
+  .week-grid .dayname.today-col { background:#efe8fb; }
+  .week-task { position:absolute; left:2px; right:2px; background:#5b3fa0; color:#fff; font-size:11px;
+               border-radius:5px; padding:2px 5px; overflow:hidden; z-index:2; cursor:pointer; }
+
+  /* Список недели (мобильный) */
+  .week-mobile .wm-day { margin-bottom:16px; }
+  .week-mobile .wm-head { font-weight:700; color:#5b3fa0; padding:6px 0; font-size:15px;
+                          border-bottom:2px solid #e5e0f0; margin-bottom:8px; }
+  .week-mobile .wm-head.today { color:#fff; background:#5b3fa0; border-radius:8px; padding:8px 10px; }
+  .week-mobile .wm-empty { color:#999; font-size:14px; }
+
+  /* ===== АДАПТАЦИЯ ПОД ТЕЛЕФОН ===== */
+  @media (max-width:768px){
+    body { padding:12px 12px 110px; } /* нижний отступ — под фиксированные табы */
+
+    .header { padding:14px 16px; }
+    .header h1 { font-size:20px; }
+    .clock .time { font-size:28px; letter-spacing:1px; }
+    .clock .date { font-size:12px; }
+
+    /* Табы — фиксированная нижняя панель */
+    .tabs { position:fixed; bottom:0; left:0; right:0; z-index:100; margin:0;
+            gap:6px; padding:8px 10px calc(8px + env(safe-area-inset-bottom));
+            background:rgba(91,63,160,.95); border-radius:16px 16px 0 0;
+            box-shadow:0 -4px 20px rgba(0,0,0,.25); }
+    .tabs button { padding:14px 6px; font-size:15px; border-radius:12px; }
+
+    .card { padding:16px; border-radius:14px; }
+    .cal-head h2 { font-size:17px; text-align:center; flex:1; }
+    .cal-head button { padding:10px 16px; font-size:18px; }
+
+    /* Форма: вертикальная раскладка, крупные поля (16px — iOS не зумит) */
+    .task-form { grid-template-columns:1fr 1fr; }
+    .task-form input, .task-form select { padding:12px; font-size:16px; }
+    .task-form #fTitle { grid-column:1 / -1; }
+    .task-form button { padding:13px 18px; font-size:16px; }
+
+    /* Задачи: крупные зоны нажатия */
+    .task { padding:14px; gap:8px; }
+    .task .title { font-size:16px; }
+    .task button { font-size:20px; padding:12px; }
+
+    /* Календарь: компактнее, но удобный палец */
+    .day-cell { min-height:54px; }
+    .day-cell .num { width:28px; height:28px; font-size:14px; }
+    .day-cell .dot { font-size:10px; }
+
+    /* Недельная сетка скрыта — используется список */
+    .week-grid { display:none; }
+    .week-mobile { display:block; }
+
+    .alert-text { font-size:15px; }
+  }
+  @media (min-width:769px){ .week-mobile { display:none; } }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>📅 Мой Планер</h1>
+    <div class="clock">
+      <div class="time" id="clockTime">--:--:--</div>
+      <div class="date" id="clockDate"></div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="active" onclick="setView('day',this)">☀️ День</button>
+    <button onclick="setView('week',this)">🗓️ Неделя</button>
+    <button onclick="setView('cal',this)">📆 Календарь</button>
+  </div>
+
+  <!-- ДЕНЬ -->
+  <div class="view active" id="view-day">
+    <div class="card">
+      <div class="cal-head">
+        <button onclick="shiftDay(-1)">←</button>
+        <h2 id="dayTitle"></h2>
+        <button onclick="shiftDay(1)">→</button>
+      </div>
+      <div class="task-form">
+        <input id="fTitle" placeholder="Название дела" onkeydown="if(event.key==='Enter')addTask();if(event.key==='Escape')cancelEdit()">
+        <input id="fDate" type="date">
+        <input id="fTime" type="time" value="09:00">
+        <select id="fCat">
+          <option>Работа</option><option>Личное</option>
+          <option>Учёба</option><option>Здоровье</option><option>Другое</option>
+        </select>
+        <button id="btnAdd" onclick="addTask()">+ Добавить</button>
+        <button id="btnCancel" class="ghost" style="display:none" onclick="cancelEdit()">✖ Отмена</button>
+      </div>
+      <div class="task-list" id="dayTasks"></div>
+    </div>
+  </div>
+
+  <!-- НЕДЕЛЯ -->
+  <div class="view" id="view-week">
+    <div class="card">
+      <div class="cal-head">
+        <button onclick="shiftWeek(-7)">←</button>
+        <h2 id="weekTitle"></h2>
+        <button onclick="shiftWeek(7)">→</button>
+      </div>
+      <div style="overflow-x:auto"><div class="week-grid" id="weekGrid"></div></div>
+      <div class="week-mobile" id="weekMobile"></div>
+    </div>
+  </div>
+
+  <!-- КАЛЕНДАРЬ -->
+  <div class="view" id="view-cal">
+    <div class="card">
+      <div class="cal-head">
+        <button onclick="shiftMonth(-1)">←</button>
+        <h2 id="calTitle"></h2>
+        <button onclick="shiftMonth(1)">→</button>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+      <p style="margin-top:14px;color:#888;font-size:13px">Кликните по дню, чтобы выбрать его в разделе «День».</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const MONTHS=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+const DOW=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+const pad=n=>String(n).padStart(2,'0');
+const keyOf=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+
+let tasks=JSON.parse(localStorage.getItem('plannerTasks')||'[]');
+const save=()=>localStorage.setItem('plannerTasks',JSON.stringify(tasks));
+
+let selDate=new Date(); selDate.setHours(0,0,0,0);
+let calY=selDate.getFullYear(), calM=selDate.getMonth();
+let weekStart=new Date(selDate); weekStart.setDate(selDate.getDate()-((selDate.getDay()+6)%7));
+
+/* ===== Режим редактирования ===== */
+let editingId=null;
+
+function startEdit(id){
+  const t=tasks.find(x=>x.id===id); if(!t) return;
+  editingId=id;
+  document.getElementById('fTitle').value=t.title;
+  document.getElementById('fDate').value=t.date;
+  document.getElementById('fTime').value=t.time;
+  document.getElementById('fCat').value=t.cat;
+  document.getElementById('btnAdd').textContent='💾 Сохранить';
+  document.getElementById('btnCancel').style.display='';
+  selDate=new Date(t.date+'T00:00:00'); selDate.setHours(0,0,0,0);
+  calY=selDate.getFullYear(); calM=selDate.getMonth();
+  weekStart=new Date(selDate); weekStart.setDate(selDate.getDate()-((selDate.getDay()+6)%7));
+  setView('day',document.querySelectorAll('.tabs button')[0]);
+  document.getElementById('fTitle').focus();
+}
+
+function cancelEdit(){
+  editingId=null;
+  document.getElementById('fTitle').value='';
+  document.getElementById('fTime').value='09:00';
+  document.getElementById('btnAdd').textContent='+ Добавить';
+  document.getElementById('btnCancel').style.display='none';
+  render();
+}
+
+/* ===== Часы ===== */
+function tickClock(){
+  const n=new Date();
+  document.getElementById('clockTime').textContent=`${pad(n.getHours())}:${pad(n.getMinutes())}:${pad(n.getSeconds())}`;
+  document.getElementById('clockDate').textContent=
+    n.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+}
+setInterval(tickClock,1000); tickClock();
+
+/* ===== Вид ===== */
+function setView(v,btn){
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+  document.getElementById('view-'+v).classList.add('active');
+  render();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ===== Задачи ===== */
+function addTask(){
+  const t=document.getElementById('fTitle').value.trim();
+  const d=document.getElementById('fDate').value;
+  const time=document.getElementById('fTime').value;
+  const cat=document.getElementById('fCat').value;
+  if(!t){alert('Введите название дела');return;}
+  if(!d){alert('Выберите дату');return;}
+
+  if(editingId){
+    const task=tasks.find(x=>x.id===editingId);
+    if(task){ task.title=t; task.date=d; task.time=time; task.cat=cat; }
+    editingId=null;
+    document.getElementById('btnAdd').textContent='+ Добавить';
+    document.getElementById('btnCancel').style.display='none';
+  } else {
+    tasks.push({id:Date.now(),title:t,date:d,time,cat,done:false});
+  }
+  document.getElementById('fTitle').value='';
+  save();
+  selDate=new Date(d+'T00:00:00');
+  calY=selDate.getFullYear(); calM=selDate.getMonth();
+  weekStart=new Date(selDate); weekStart.setDate(selDate.getDate()-((selDate.getDay()+6)%7));
+  render();
+}
+function toggleTask(id){const t=tasks.find(x=>x.id===id);t.done=!t.done;save();render();}
+function delTask(id){
+  if(editingId===id) cancelEdit();
+  tasks=tasks.filter(x=>x.id!==id);save();render();
+}
+
+/* ===== День ===== */
+function shiftDay(n){selDate.setDate(selDate.getDate()+n);calY=selDate.getFullYear();calM=selDate.getMonth();
+  weekStart=new Date(selDate);weekStart.setDate(selDate.getDate()-((selDate.getDay()+6)%7));render();}
+
+function renderDay(){
+  const k=keyOf(selDate);
+  document.getElementById('dayTitle').textContent=
+    selDate.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  if(!editingId) document.getElementById('fDate').value=k;
+  const list=tasks.filter(t=>t.date===k).sort((a,b)=>a.time.localeCompare(b.time));
+  const el=document.getElementById('dayTasks');
+  el.innerHTML=list.length?'':'<p style="color:#999">На этот день дел пока нет 🎉</p>';
+  list.forEach(t=>{
+    const div=document.createElement('div');
+    div.className='task'+(t.done?' done':'')+(t.id===editingId?' editing':'');
+    div.innerHTML=`<span class="time-badge">⏰ ${t.time}</span>
+      <span class="title">${t.title} <span class="cat">· ${t.cat}</span></span>
+      <button onclick="toggleTask(${t.id})" title="Выполнено">✔️</button>
+      <button onclick="startEdit(${t.id})" title="Редактировать">✏️</button>
+      <button onclick="delTask(${t.id})" title="Удалить">🗑️</button>`;
+    el.appendChild(div);
+  });
+}
+
+/* ===== Неделя: сетка (ПК) ===== */
+function shiftWeek(n){weekStart.setDate(weekStart.getDate()+n);render();}
+
+function weekDays(){
+  return [...Array(7)].map((_,i)=>{const d=new Date(weekStart);d.setDate(weekStart.getDate()+i);d.setHours(0,0,0,0);return d;});
+}
+
+function renderWeek(){
+  const days=weekDays();
+  document.getElementById('weekTitle').textContent=
+    `${days[0].toLocaleDateString('ru-RU',{day:'numeric',month:'short'})} – ${days[6].toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric'})}`;
+
+  /* Сетка для ПК */
+  const grid=document.getElementById('weekGrid');
+  grid.innerHTML='<div></div>'+days.map(d=>{
+    const today=keyOf(d)===keyOf(new Date())?' today-col':'';
+    return `<div class="dayname${today}">${DOW[(d.getDay()+6)%7]}<br>${d.getDate()}</div>`;
+  }).join('');
+  for(let h=0;h<24;h++){
+    grid.innerHTML+=`<div class="hour-label">${pad(h)}:00</div>`+
+      days.map(d=>`<div class="cell" data-key="${keyOf(d)}" data-h="${h}"></div>`).join('');
+  }
+  days.forEach(d=>{
+    tasks.filter(t=>t.date===keyOf(d)).forEach(t=>{
+      const[h,m]=t.time.split(':').map(Number);
+      const cell=grid.querySelector(`.cell[data-key="${keyOf(d)}"][data-h="${h}"]`);
+      if(cell){
+        const div=document.createElement('div');
+        div.className='week-task';
+        div.style.top=(m/60*44)+'px'; div.style.height='40px';
+        div.style.background=t.done?'#4caf50':'#5b3fa0';
+        div.textContent=`${t.time} ${t.title}`;
+        div.title=`${t.time} ${t.title} (${t.cat}) — нажмите, чтобы отметить выполненной; двойной клик — редактировать`;
+        div.onclick=()=>toggleTask(t.id);
+        div.ondblclick=()=>startEdit(t.id);
+        cell.appendChild(div);
+      }
+    });
+  });
+
+  /* Список для телефона */
+  const wm=document.getElementById('weekMobile');
+  wm.innerHTML=days.map(d=>{
+    const k=keyOf(d);
+    const isToday=k===keyOf(new Date());
+    const list=tasks.filter(t=>t.date===k).sort((a,b)=>a.time.localeCompare(b.time));
+    const items=list.length?list.map(t=>`
+      <div class="task${t.done?' done':''}" style="border-left-color:${t.done?'#4caf50':'#5b3fa0'}">
+        <span class="time-badge">⏰ ${t.time}</span>
+        <span class="title">${t.title} <span class="cat">· ${t.cat}</span></span>
+        <button onclick="toggleTask(${t.id})" title="Выполнено">✔️</button>
+        <button onclick="startEdit(${t.id})" title="Редактировать">✏️</button>
+      </div>`).join('')
+      :'<div class="wm-empty">— дел нет —</div>';
+    return `<div class="wm-day">
+      <div class="wm-head${isToday?' today':''}">${DOW[(d.getDay()+6)%7]}, ${d.getDate()} ${MONTHS[d.getMonth()].toLowerCase()}</div>
+      ${items}
+    </div>`;
+  }).join('');
+}
+
+/* ===== Календарь ===== */
+function shiftMonth(n){calM+=n;calY+=Math.floor(calM/12);calM=(calM+12)%12;render();}
+
+function renderCal(){
+  document.getElementById('calTitle').textContent=`${MONTHS[calM]} ${calY}`;
+  const grid=document.getElementById('calGrid');
+  grid.innerHTML=DOW.map(d=>`<div class="dow">${d}</div>`).join('');
+  const first=new Date(calY,calM,1);
+  const offset=(first.getDay()+6)%7;
+  const dim=new Date(calY,calM+1,0).getDate();
+  for(let i=0;i<offset;i++) grid.innerHTML+='<div></div>';
+  for(let d=1;d<=dim;d++){
+    const date=new Date(calY,calM,d); const k=keyOf(date);
+    const cnt=tasks.filter(t=>t.date===k).length;
+    const cls='day-cell'+(k===keyOf(new Date())?' today':'')+(k===keyOf(selDate)?' selected':'');
+    grid.innerHTML+=`<div class="${cls}" onclick="pickDate('${k}')">
+      <span class="num">${d}</span>${cnt?`<div class="dot">● ${cnt} дел</div>`:''}</div>`;
+  }
+}
+function pickDate(k){
+  selDate=new Date(k+'T00:00:00');
+  calY=selDate.getFullYear();calM=selDate.getMonth();
+  weekStart=new Date(selDate);weekStart.setDate(selDate.getDate()-((selDate.getDay()+6)%7));
+  setView('day',document.querySelectorAll('.tabs button')[0]);
+}
+
+function render(){renderDay();renderWeek();renderCal();}
+render();
+</script>
+</body>
+</html>
